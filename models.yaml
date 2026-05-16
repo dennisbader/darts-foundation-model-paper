@@ -1,0 +1,4 @@
+models:
+  Chronos2Model:
+    max_input_chunk_length: 8192
+    batch_size: 64

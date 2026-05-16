@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
     "darts[torch]>=0.44.1",
+    "fev>=0.7.0",
     "ipywidgets>=8.1.8",
     "jupyterlab>=4.5.7",
     "kaleido>=1.3.0",

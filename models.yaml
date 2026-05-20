@@ -1,4 +1,13 @@
 models:
   Chronos2Model:
     max_input_chunk_length: 8192
+    max_output_chunk_length: 1024
+    batch_size: 64
+  TimesFM2p5Model:
+    max_input_chunk_length: 16256
+    max_output_chunk_length: 128
+    batch_size: 32
+  TiRexModel:
+    max_input_chunk_length: 2048
+    max_output_chunk_length: 2048
     batch_size: 64

@@ -1,4 +1,5 @@
 import argparse
+import logging
 import time
 
 import darts.models
@@ -12,6 +13,11 @@ from darts.models.forecasting.foundation_model import FoundationModel
 from darts.utils.likelihood_models import QuantileRegression
 
 datasets.disable_progress_bars()
+
+logger = logging.getLogger(__name__)
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s"
+)
 
 
 def extract_and_stack_raw(
@@ -45,11 +51,28 @@ def predict_with_model(
     task: fev.Task,
     model_name: str = "Chronos2Model",
     max_input_chunk_length: int = 32,
+    max_output_chunk_length: int = 32,
     batch_size: int = 64,
 ) -> tuple[list[datasets.DatasetDict], float, dict]:
+    """Run predictions for a single task using a specified Darts model, and measure inference time.
+
+    Parameters
+    ----------
+    task : fev.Task
+        The forecasting task to evaluate on.
+    model_name : str, optional
+        Name of the Darts model class to use for predictions (default: "Chronos2Model").
+    max_input_chunk_length : int, optional
+        Maximum input chunk length to use when initializing the model for each window (default: 32).
+    max_output_chunk_length : int, optional
+        Maximum output chunk length to use when initializing the model for each window (default: 32).
+    batch_size : int, optional
+        Batch size to use for model inference (default: 64).
+    """
     model_cls: type[FoundationModel] = getattr(darts.models, model_name)
+    output_chunk_length = min(task.horizon, max_output_chunk_length)
     model_kwargs = {
-        "output_chunk_length": task.horizon,
+        "output_chunk_length": output_chunk_length,
         "likelihood": QuantileRegression(task.quantile_levels),
         "batch_size": batch_size,
     }
@@ -81,20 +104,42 @@ def predict_with_model(
             input_chunk_length=input_chunk_length,
             **model_kwargs,
         )
+        logger.info(
+            f"Fitting model for window with input chunk length {input_chunk_length} and "
+            f"output chunk length {output_chunk_length}"
+        )
         model.fit(**series_kwargs)
 
-        start_time = time.monotonic()
-        quantiles = model.predict(
-            n=task.horizon,
-            predict_likelihood_parameters=True,
-            **series_kwargs,
-        )
-        inference_time += time.monotonic() - start_time
+        # Predict and measure inference time.
+        if task.horizon <= output_chunk_length:
+            start_time = time.monotonic()
+            quantiles = model.predict(
+                n=task.horizon,
+                predict_likelihood_parameters=True,
+                **series_kwargs,
+            )
+            inference_time += time.monotonic() - start_time
+        else:
+            # If the horizon is greater than the model's output chunk length, we need to autoregressively predict in
+            # multiple steps. In this case, we will set `num_samples=100` to apply Monte Carlo sampling for uncertainty
+            # estimation, since `predict_likelihood_parameters` is not supported.
+            start_time = time.monotonic()
+            samples = model.predict(
+                n=task.horizon,
+                num_samples=100,
+                **series_kwargs,
+            )
+            quantiles = [sample.quantile(task.quantile_levels) for sample in samples]
+            inference_time += time.monotonic() - start_time
 
-        assert isinstance(quantiles, list), (
-            "Expected quantiles to be a list of TimeSeries"
-        )
+        assert isinstance(quantiles, list) and all(
+            isinstance(q, TimeSeries) for q in quantiles
+        ), "Expected quantiles to be a list of TimeSeries"
 
+        # Extract the raw univariate predictions for each target and quantile, and stack them into a `DatasetDict` for
+        # this window. `task.evaluation_summary` expects a list of `DatasetDict`s, one per window, as input.
+        # Each `DatasetDict` should have a key for each target, and the value should be a `Dataset` containing the
+        # predictions and quantiles for that target.
         predictions_dict = {}
         for target_name in window.target_columns:
             target_dict = {}
@@ -113,6 +158,7 @@ def predict_with_model(
         "model_config": {
             "model_name": model_name,
             "batch_size": batch_size,
+            "output_chunk_length": output_chunk_length,
         }
     }
     return predictions_per_window, inference_time, extra_info
@@ -121,7 +167,7 @@ def predict_with_model(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate Darts models on fev-bench")
     parser.add_argument(
-        "--model", default="Chronos2Model", help="Name of the model class to evaluate"
+        "--model", default="TimesFM2p5Model", help="Name of the model class to evaluate"
     )
     parser.add_argument(
         "--num-tasks",
@@ -157,6 +203,7 @@ if __name__ == "__main__":
             model_name=args.model,
             batch_size=model_config.get("batch_size", 64),
             max_input_chunk_length=model_config.get("max_input_chunk_length", 32),
+            max_output_chunk_length=model_config.get("max_output_chunk_length", 32),
         )
         evaluation_summary = task.evaluation_summary(
             predictions,

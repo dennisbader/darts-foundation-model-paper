@@ -53,6 +53,7 @@ def predict_with_model(
     max_input_chunk_length: int = 32,
     max_output_chunk_length: int = 32,
     batch_size: int = 64,
+    default_model_kwargs: dict | None = None,
 ) -> tuple[list[datasets.DatasetDict], float, dict]:
     """Run predictions for a single task using a specified Darts model, and measure inference time.
 
@@ -71,11 +72,15 @@ def predict_with_model(
     """
     model_cls: type[FoundationModel] = getattr(darts.models, model_name)
     output_chunk_length = min(task.horizon, max_output_chunk_length)
-    model_kwargs = {
+
+    model_kwargs = {}
+    if default_model_kwargs is not None:
+        model_kwargs.update(default_model_kwargs)
+    model_kwargs.update({
         "output_chunk_length": output_chunk_length,
         "likelihood": QuantileRegression(task.quantile_levels),
         "batch_size": batch_size,
-    }
+    })
 
     inference_time = 0.0
     predictions_per_window = []
@@ -176,7 +181,7 @@ def predict_with_model(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate Darts models on fev-bench")
     parser.add_argument(
-        "--model", default="TimesFM2p5Model", help="Name of the model class to evaluate"
+        "--model", default="TiRexModel", help="Name of the model class to evaluate"
     )
     parser.add_argument(
         "--num-tasks",
@@ -213,6 +218,7 @@ if __name__ == "__main__":
             batch_size=model_config.get("batch_size", 64),
             max_input_chunk_length=model_config.get("max_input_chunk_length", 32),
             max_output_chunk_length=model_config.get("max_output_chunk_length", 32),
+            default_model_kwargs=model_config.get("model_kwargs", {}),
         )
         evaluation_summary = task.evaluation_summary(
             predictions,

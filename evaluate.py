@@ -108,6 +108,15 @@ def predict_with_model(
             f"Fitting model for window with input chunk length {input_chunk_length} and "
             f"output chunk length {output_chunk_length}"
         )
+
+        # Remove covariates that are not supported by the model
+        if not model.supports_future_covariates:
+            logger.info("Removing future covariates since model does not support them")
+            series_kwargs.pop("future_covariates")
+        if not model.supports_past_covariates:
+            logger.info("Removing past covariates since model does not support them")
+            series_kwargs.pop("past_covariates")
+
         model.fit(**series_kwargs)
 
         # Predict and measure inference time.

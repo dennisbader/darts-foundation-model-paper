@@ -183,13 +183,13 @@ if __name__ == "__main__":
     parser.add_argument(
         "--benchmark-path",
         type=str,
-        default="tasks_mini.yaml",
+        default="configs/tasks_mini.yaml",
         help="Path or URL to the benchmark YAML file",
     )
     parser.add_argument(
         "--config-path",
         type=str,
-        default="models.yaml",
+        default="configs/models.yaml",
         help="Path or URL to the model configuration YAML file",
     )
     args = parser.parse_args()
@@ -223,4 +223,4 @@ if __name__ == "__main__":
         # (Eager) Show and save the results
         summary_df = pd.DataFrame(summaries)
         print(summary_df)
-        summary_df.to_csv(f"{args.model}.csv", index=False)
+        summary_df.to_csv(f"eval_results/{args.model}.csv", index=False)

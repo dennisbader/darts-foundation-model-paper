@@ -887,7 +887,7 @@ wheels = [
 [[package]]
 name = "darts"
 version = "0.44.1"
-source = { registry = "https://pypi.org/simple" }
+source = { git = "https://github.com/unit8co/darts.git?rev=0f42eb3b2c58a89c1b162046e54e534a23cc1689#0f42eb3b2c58a89c1b162046e54e534a23cc1689" }
 dependencies = [
     { name = "holidays" },
     { name = "joblib" },
@@ -911,10 +911,6 @@ dependencies = [
     { name = "typing-extensions" },
     { name = "xarray", version = "2025.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.11'" },
     { name = "xarray", version = "2026.4.0", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.11'" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/6c/78/3d603cf436208a343c89cb61aaea1d4a7e289de6fa0ef89996a31ec2c53d/darts-0.44.1.tar.gz", hash = "sha256:6d5bdcf1cfa98e29a0fa692e05c6c4660f998887b6c1c4fe6b6f3765808da883", size = 666262, upload-time = "2026-05-05T14:20:59.484Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/7e/c9/9596249ebe6c00ad717c74e010c282e5b3495bf583f21da32bb92768952e/darts-0.44.1-py3-none-any.whl", hash = "sha256:eb32897e9cd2833d98c6f33a9afbd160e234180332c9dabe74555d2786e8db2c", size = 780858, upload-time = "2026-05-05T14:20:57.462Z" },
 ]
 
 [package.optional-dependencies]
@@ -943,7 +939,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "darts", extras = ["torch"], specifier = ">=0.44.1" },
+    { name = "darts", extras = ["torch"], git = "https://github.com/unit8co/darts.git?rev=0f42eb3b2c58a89c1b162046e54e534a23cc1689" },
     { name = "fev", specifier = ">=0.7.0" },
     { name = "ipywidgets", specifier = ">=8.1.8" },
     { name = "jupyterlab", specifier = ">=4.5.7" },

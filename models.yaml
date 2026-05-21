@@ -4,9 +4,11 @@ models:
     max_output_chunk_length: 1024
     batch_size: 64
   TimesFM2p5Model:
-    max_input_chunk_length: 16256
-    max_output_chunk_length: 128
+    max_input_chunk_length: 15360
+    max_output_chunk_length: 1024
     batch_size: 32
+    model_kwargs:
+      use_longer_projection_head: true
   TiRexModel:
     max_input_chunk_length: 2048
     max_output_chunk_length: 2048

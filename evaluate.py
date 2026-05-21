@@ -71,7 +71,12 @@ def predict_with_model(
         Batch size to use for model inference (default: 64).
     """
     model_cls: type[FoundationModel] = getattr(darts.models, model_name)
-    output_chunk_length = min(task.horizon, max_output_chunk_length)
+    if max_output_chunk_length < task.horizon:
+        logger.error(
+            f"Model {model_name} has max output chunk length {max_output_chunk_length} which is less than the task "
+            f"horizon {task.horizon}."
+        )
+    output_chunk_length = task.horizon
 
     model_kwargs = {}
     if default_model_kwargs is not None:
@@ -125,26 +130,13 @@ def predict_with_model(
         model.fit(**series_kwargs)
 
         # Predict and measure inference time.
-        if task.horizon <= output_chunk_length:
-            start_time = time.monotonic()
-            quantiles = model.predict(
-                n=task.horizon,
-                predict_likelihood_parameters=True,
-                **series_kwargs,
-            )
-            inference_time += time.monotonic() - start_time
-        else:
-            # If the horizon is greater than the model's output chunk length, we need to autoregressively predict in
-            # multiple steps. In this case, we will set `num_samples=100` to apply Monte Carlo sampling for uncertainty
-            # estimation, since `predict_likelihood_parameters` is not supported.
-            start_time = time.monotonic()
-            samples = model.predict(
-                n=task.horizon,
-                num_samples=100,
-                **series_kwargs,
-            )
-            quantiles = [sample.quantile(task.quantile_levels) for sample in samples]
-            inference_time += time.monotonic() - start_time
+        start_time = time.monotonic()
+        quantiles = model.predict(
+            n=task.horizon,
+            predict_likelihood_parameters=True,
+            **series_kwargs,
+        )
+        inference_time += time.monotonic() - start_time
 
         assert isinstance(quantiles, list) and all(
             isinstance(q, TimeSeries) for q in quantiles
@@ -172,7 +164,6 @@ def predict_with_model(
         "model_config": {
             "model_name": model_name,
             "batch_size": batch_size,
-            "output_chunk_length": output_chunk_length,
         }
     }
     return predictions_per_window, inference_time, extra_info
@@ -181,7 +172,7 @@ def predict_with_model(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate Darts models on fev-bench")
     parser.add_argument(
-        "--model", default="TiRexModel", help="Name of the model class to evaluate"
+        "--model", default="TimesFM2p5Model", help="Name of the model class to evaluate"
     )
     parser.add_argument(
         "--num-tasks",

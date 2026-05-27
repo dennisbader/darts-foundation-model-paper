@@ -164,6 +164,7 @@ def predict_with_model(
         "model_config": {
             "model_name": model_name,
             "batch_size": batch_size,
+            "default_model_kwargs": default_model_kwargs,
         }
     }
     return predictions_per_window, inference_time, extra_info
@@ -211,10 +212,14 @@ if __name__ == "__main__":
             max_output_chunk_length=model_config.get("max_output_chunk_length", 32),
             default_model_kwargs=model_config.get("model_kwargs", {}),
         )
+        trained_on_this_dataset = task.dataset_config in model_config.get(
+            "trained_on_datasets", []
+        )
         evaluation_summary = task.evaluation_summary(
             predictions,
             model_name=args.model,
             inference_time_s=inference_time,
+            trained_on_this_dataset=trained_on_this_dataset,
             extra_info=extra_info,
         )
         print(evaluation_summary)

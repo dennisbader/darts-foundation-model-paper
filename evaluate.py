@@ -87,9 +87,15 @@ def predict_with_model(
         "batch_size": batch_size,
     })
 
+    if model_name == "TimesFM2p5Model" and task.horizon <= 128:
+        logger.info(
+            "Using default, shorter projection head for TimesFM2.5 since task horizon is <= 128 for better performance."
+        )
+        model_kwargs["use_longer_projection_head"] = False
+
     inference_time = 0.0
     predictions_per_window = []
-    for window in task.iter_windows(trust_remote_code=False):
+    for window in task.iter_windows():
         series, past_covariates, future_covariates = fev.convert_input_data(
             window,
             adapter="darts",

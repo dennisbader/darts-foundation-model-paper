@@ -5,7 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "darts[torch]@git+https://github.com/unit8co/darts.git@0f42eb3b2c58a89c1b162046e54e534a23cc1689",
+    "darts[torch]@git+https://github.com/unit8co/darts.git@b0ccd3a18bcee9600d1f96becbc70e7bbcf9f0ed",
     "fev~=0.8.0",
     "ipywidgets>=8.1.8",
     "jupyterlab>=4.5.7",

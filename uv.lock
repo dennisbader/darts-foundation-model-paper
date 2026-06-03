@@ -846,7 +846,7 @@ wheels = [
 [[package]]
 name = "darts"
 version = "0.44.1"
-source = { git = "https://github.com/unit8co/darts.git?rev=0f42eb3b2c58a89c1b162046e54e534a23cc1689#0f42eb3b2c58a89c1b162046e54e534a23cc1689" }
+source = { git = "https://github.com/unit8co/darts.git?rev=b0ccd3a18bcee9600d1f96becbc70e7bbcf9f0ed#b0ccd3a18bcee9600d1f96becbc70e7bbcf9f0ed" }
 dependencies = [
     { name = "holidays" },
     { name = "joblib" },
@@ -898,7 +898,7 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "darts", extras = ["torch"], git = "https://github.com/unit8co/darts.git?rev=0f42eb3b2c58a89c1b162046e54e534a23cc1689" },
+    { name = "darts", extras = ["torch"], git = "https://github.com/unit8co/darts.git?rev=b0ccd3a18bcee9600d1f96becbc70e7bbcf9f0ed" },
     { name = "fev", specifier = "~=0.8.0" },
     { name = "ipywidgets", specifier = ">=8.1.8" },
     { name = "jupyterlab", specifier = ">=4.5.7" },

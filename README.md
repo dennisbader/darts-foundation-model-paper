@@ -1,5 +1,5 @@
 # Code Supplementary
-"[Unified Zero-Shot Time Series Forecasting: A Darts Foundation](https://arxiv.org/abs/2606.27438)"
+"[Unified Zero-Shot Time Series Forecasting: A Darts🎯 Foundation](https://arxiv.org/abs/2606.27438)"
 by [Zhihao Dai](https://github.com/daidahao), [Dennis Bader](https://github.com/dennisbader), and [Alain Gysi](https://github.com/Kurokabe).
 
 ## Environment Setup
@@ -50,6 +50,24 @@ For more options, please check the help message:
 ```bash
 uv run python evaluate.py --help
 ```
+
+# Citation
+If you are using foundation models via Darts in your scientific work, we would appreciate citations to the following arXiv paper.
+
+[Unified Zero-Shot Time Series Forecasting: A Darts🎯 Foundation](https://arxiv.org/abs/2606.27438)
+
+Bibtex entry (or copy directly via GitHub's repository citation):
+
+```
+@misc{Dai_Unified_Zero-Shot_Time_2026,
+  author = {Dai, Zhihao and Bader, Dennis and Gysi, Alain},
+  doi = {10.48550/arXiv.2606.27438},
+  title = {{Unified Zero-Shot Time Series Forecasting: A Darts Foundation}},
+  url = {https://arxiv.org/abs/2606.27438},
+  year = {2026}
+}
+```
+
 
 ## References
 <a id="1">[1]</a> Shchur, O., Ansari, A.F., Turkmen, C., Stella, L., Erickson, N., Guerron, P., Bohlke-Schneider, M. and Wang, Y., 2025. fev-bench: A realistic benchmark for time series forecasting. arXiv preprint [arXiv:2509.26468](https://arxiv.org/abs/2509.26468).

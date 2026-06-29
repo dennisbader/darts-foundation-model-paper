@@ -1,6 +1,6 @@
 cff-version: 1.2.0
 title: "Unified Zero-Shot Time Series Forecasting: A Darts Foundation"
-message: "If you are foundation models in Darts in your scientific work, we would appreciate citations to the following paper."
+message: "If you are using foundation models via Darts in your scientific work, we would appreciate citations to the following paper."
 type: "software"
 authors:
   - given-names: "Zhihao"

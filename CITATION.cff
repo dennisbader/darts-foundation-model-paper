@@ -21,6 +21,7 @@ preferred-citation:
       family-names: "Bader"
     - given-names: "Alain"
       family-names: "Gysi"
+  title: "Unified Zero-Shot Time Series Forecasting: A Darts Foundation"
   type: "generic"
   url: "https://arxiv.org/abs/2606.27438"
   doi: "10.48550/arXiv.2606.27438"

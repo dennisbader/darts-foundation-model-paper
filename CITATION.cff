@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 title: "Unified Zero-Shot Time Series Forecasting: A Darts Foundation"
 message: "If you are foundation models in Darts in your scientific work, we would appreciate citations to the following paper."
-type: "generic"
+type: "software"
 authors:
   - given-names: "Zhihao"
     family-names: "Dai"
@@ -11,7 +11,17 @@ authors:
     family-names: "Gysi"
 repository-code: "https://github.com/dennisbader/darts-foundation-model-paper"
 url: "https://arxiv.org/abs/2606.27438"
-doi: "10.48550/arXiv.2606.27438"
 abstract: "A unified interface for time series foundation models in Darts."
 license: "Apache-2.0"
-year: 2026
+preferred-citation:
+  authors:
+    - given-names: "Zhihao"
+      family-names: "Dai"
+    - given-names: "Dennis"
+      family-names: "Bader"
+    - given-names: "Alain"
+      family-names: "Gysi"
+  type: "generic"
+  url: "https://arxiv.org/abs/2606.27438"
+  doi: "10.48550/arXiv.2606.27438"
+  year: 2026

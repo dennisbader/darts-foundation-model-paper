@@ -1,5 +1,5 @@
 # Code Supplementary
-"Unified Zero-Shot Time Series Forecasting: A Darts Foundation"
+"[Unified Zero-Shot Time Series Forecasting: A Darts Foundation](https://arxiv.org/abs/2606.27438)"
 by [Zhihao Dai](https://github.com/daidahao), [Dennis Bader](https://github.com/dennisbader), and [Alain Gysi](https://github.com/Kurokabe).
 
 ## Environment Setup

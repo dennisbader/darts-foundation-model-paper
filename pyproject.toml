@@ -5,7 +5,7 @@ description = "Add your description here"
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = [
-    "darts[torch]~=0.45.0",
+    "darts[all]@git+https://github.com/unit8co/darts@feat/torch_variable_icl",
     "fev~=0.8.0",
     "ipywidgets>=8.1.8",
     "jupyterlab>=4.5.7",
@@ -17,8 +17,8 @@ dependencies = [
 
 [tool.uv]
 # Cooldown period for PyPI releases to mitigate supply chain attacks.
-exclude-newer = "7 days"
-exclude-newer-package = { darts = "3 days" }
+exclude-newer = "0 days"
+exclude-newer-package = { darts = "0 days" }
 # Must resolve dependencies for major platforms in uv.lock
 required-environments = [
     "sys_platform == 'darwin'",

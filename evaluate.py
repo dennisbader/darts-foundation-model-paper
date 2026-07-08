@@ -43,7 +43,7 @@ def extract_and_stack_raw(
         A 2D NumPy array of shape (num_samples, horizon) containing the extracted predictions.
     """
     return np.stack([
-        pred[f"{target}_q{quantile:.3f}"].univariate_values() for pred in predictions
+        pred[f"{target}_q{quantile:.3f}"].univariate_values(copy=False) for pred in predictions
     ])
 
 
@@ -93,78 +93,80 @@ def predict_with_model(
         )
         model_kwargs["use_longer_projection_head"] = False
 
-    inference_time = 0.0
-    predictions_per_window = []
+    # load all series for a single predict call
+    task_series, task_past_covariates, task_future_covariates = [], [], []
+    cum_lengths = [0]
     for window in task.iter_windows():
         series, past_covariates, future_covariates = fev.convert_input_data(
             window,
             adapter="darts",
             as_univariate=False,
         )
+        task_series.extend(series)
+        task_past_covariates.extend(past_covariates if past_covariates is not None else [None] * len(series))
+        task_future_covariates.extend(future_covariates if future_covariates is not None else [None] * len(series))
+        cum_lengths.append(cum_lengths[-1] + len(series))
 
-        series_kwargs = {
-            "series": series,
-            "past_covariates": past_covariates,
-            "future_covariates": future_covariates,
-        }
+    series_kwargs = {
+        "series": task_series,
+        "past_covariates": task_past_covariates if task_past_covariates[0] is not None else None,
+        "future_covariates": task_future_covariates if task_future_covariates[0] is not None else None,
+    }
 
-        # Unfortunately, Darts models require a fixed input chunk length. However, the lengths of the input series
-        # can vary across windows and tasks. We must initialize and "fit" a new model for each window with an
-        # appropriate input chunk length.
-        min_series_length = min(len(s) for s in series)
-        input_chunk_length = min(
-            min_series_length - task.horizon,
-            max_input_chunk_length,
-        )
-        model = model_cls(
-            input_chunk_length=input_chunk_length,
-            **model_kwargs,
-        )
-        logger.info(
-            f"Fitting model for window with input chunk length {input_chunk_length} and "
-            f"output chunk length {output_chunk_length}"
-        )
+    # determine the maximum input length to use
+    input_chunk_length = min([max_input_chunk_length, max(len(series) for series in task_series)])
 
-        # Remove covariates that are not supported by the model
-        if not model.supports_future_covariates:
-            logger.info("Removing future covariates since model does not support them")
-            series_kwargs.pop("future_covariates")
-        if not model.supports_past_covariates:
-            logger.info("Removing past covariates since model does not support them")
-            series_kwargs.pop("past_covariates")
+    # setup model with variable input chunk length to use maximum available history of target series
+    model = model_cls(
+        input_chunk_length=(1, input_chunk_length),
+        **model_kwargs,
+    )
+    logger.info(
+        f"Fitting model for window with input chunk length (1, {input_chunk_length}) and "
+        f"output chunk length {output_chunk_length}"
+    )
 
-        model.fit(**series_kwargs)
+    # remove covariates that are not supported by the model
+    if not model.supports_future_covariates:
+        logger.info("Removing future covariates since model does not support them")
+        series_kwargs.pop("future_covariates")
+    if not model.supports_past_covariates:
+        logger.info("Removing past covariates since model does not support them")
+        series_kwargs.pop("past_covariates")
 
-        # Predict and measure inference time.
-        start_time = time.monotonic()
-        quantiles = model.predict(
-            n=task.horizon,
-            predict_likelihood_parameters=True,
-            **series_kwargs,
-        )
-        inference_time += time.monotonic() - start_time
+    model.fit(**series_kwargs)
 
-        assert isinstance(quantiles, list) and all(
-            isinstance(q, TimeSeries) for q in quantiles
-        ), "Expected quantiles to be a list of TimeSeries"
+    # forecast and measure inference time.
+    start_time = time.monotonic()
+    forecasts = model.predict(
+        n=task.horizon,
+        predict_likelihood_parameters=True,
+        verbose=True,
+        batch_size=1,
+        **series_kwargs,
+    )
+    forecast_time = time.monotonic() - start_time
 
-        # Extract the raw univariate predictions for each target and quantile, and stack them into a `DatasetDict` for
-        # this window. `task.evaluation_summary` expects a list of `DatasetDict`s, one per window, as input.
-        # Each `DatasetDict` should have a key for each target, and the value should be a `Dataset` containing the
-        # predictions and quantiles for that target.
-        predictions_dict = {}
-        for target_name in window.target_columns:
-            target_dict = {}
+    # extract the raw univariate forecasts for each target and quantile, and stack them into a `DatasetDict` for
+    # this window. `task.evaluation_summary` expects a list of `DatasetDict`s, one per window, as input.
+    # Each `DatasetDict` should have a key for each target, and the value should be a `Dataset` containing the
+    # forecasts and quantiles for that target.
+    forecasts_per_window = []
+    for idx_left, idx_right in zip(cum_lengths[:-1], cum_lengths[1:]):
+        series_window = task_series[idx_left:idx_right]
+        forecasts_window = forecasts[idx_left:idx_right]
+        forecasts_dict = {}
+        for target_name in series_window[0].components:
+            target_dict = dict()
             target_dict["predictions"] = extract_and_stack_raw(
-                quantiles, target_name, quantile=0.5
+                forecasts_window, target_name, quantile=0.5
             )
             for level in task.quantile_levels:
                 target_dict[str(level)] = extract_and_stack_raw(
-                    quantiles, target_name, quantile=level
+                    forecasts_window, target_name, quantile=level
                 )
-            predictions_dict[target_name] = datasets.Dataset.from_dict(target_dict)
-
-        predictions_per_window.append(datasets.DatasetDict(predictions_dict))
+            forecasts_dict[target_name] = datasets.Dataset.from_dict(target_dict)
+        forecasts_per_window.append(datasets.DatasetDict(forecasts_dict))
 
     extra_info = {
         "model_config": {
@@ -173,13 +175,13 @@ def predict_with_model(
             "default_model_kwargs": default_model_kwargs,
         }
     }
-    return predictions_per_window, inference_time, extra_info
+    return forecasts_per_window, forecast_time, extra_info
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate Darts models on fev-bench")
     parser.add_argument(
-        "--model", default="TimesFM2p5Model", help="Name of the model class to evaluate"
+        "--model", default="Chronos2Model", help="Name of the model class to evaluate"
     )
     parser.add_argument(
         "--num-tasks",
@@ -209,7 +211,7 @@ if __name__ == "__main__":
         model_configs = yaml.safe_load(f)["models"]
     model_config = model_configs.get(args.model, {})
 
-    for task in benchmark.tasks[: args.num_tasks]:
+    for task in benchmark.tasks[-2:-1]:
         predictions, inference_time, extra_info = predict_with_model(
             task,
             model_name=args.model,
@@ -234,4 +236,4 @@ if __name__ == "__main__":
         # (Eager) Show and save the results
         summary_df = pd.DataFrame(summaries)
         print(summary_df)
-        summary_df.to_csv(f"eval_results/{args.model}.csv", index=False)
+        summary_df.to_csv(f"eval_results/{args.model}_v3.csv", index=False)

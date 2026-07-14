@@ -142,7 +142,6 @@ def predict_with_model(
         n=task.horizon,
         predict_likelihood_parameters=True,
         verbose=True,
-        batch_size=1,
         **series_kwargs,
     )
     forecast_time = time.monotonic() - start_time
@@ -181,7 +180,7 @@ def predict_with_model(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate Darts models on fev-bench")
     parser.add_argument(
-        "--model", default="Chronos2Model", help="Name of the model class to evaluate"
+        "--model", default="PatchTSTFMModel", help="Name of the model class to evaluate"
     )
     parser.add_argument(
         "--num-tasks",

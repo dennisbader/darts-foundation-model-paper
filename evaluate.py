@@ -1,6 +1,7 @@
 import argparse
 import logging
 import time
+from typing import Any
 
 import darts.models
 import datasets
@@ -52,7 +53,7 @@ def predict_with_model(
     model_name: str = "Chronos2Model",
     max_input_chunk_length: int = 32,
     max_output_chunk_length: int = 32,
-    batch_size: int = 64,
+    max_batch_size: int = 64,
     default_model_kwargs: dict | None = None,
 ) -> tuple[list[datasets.DatasetDict], float, dict]:
     """Run predictions for a single task using a specified Darts model, and measure inference time.
@@ -63,12 +64,15 @@ def predict_with_model(
         The forecasting task to evaluate on.
     model_name : str, optional
         Name of the Darts model class to use for predictions (default: "Chronos2Model").
-    max_input_chunk_length : int, optional
+    max_input_chunk_length : int
         Maximum input chunk length to use when initializing the model for each window (default: 32).
-    max_output_chunk_length : int, optional
+    max_output_chunk_length : int
         Maximum output chunk length to use when initializing the model for each window (default: 32).
-    batch_size : int, optional
-        Batch size to use for model inference (default: 64).
+    max_batch_size : int
+        The maximum batch size to use for model inference (default: 64). To avoid OOM, the actual batch size used by
+        the model is ``(max_batch_size // series.n_components) or 1``.
+    default_model_kwargs
+        Optionally, a dict of default model creation parameters.
     """
     model_cls: type[FoundationModel] = getattr(darts.models, model_name)
     if max_output_chunk_length < task.horizon:
@@ -76,22 +80,6 @@ def predict_with_model(
             f"Model {model_name} has max output chunk length {max_output_chunk_length} which is less than the task "
             f"horizon {task.horizon}."
         )
-    output_chunk_length = task.horizon
-
-    model_kwargs = {}
-    if default_model_kwargs is not None:
-        model_kwargs.update(default_model_kwargs)
-    model_kwargs.update({
-        "output_chunk_length": output_chunk_length,
-        "likelihood": QuantileRegression(task.quantile_levels),
-        "batch_size": batch_size,
-    })
-
-    if model_name == "TimesFM2p5Model" and task.horizon <= 128:
-        logger.info(
-            "Using default, shorter projection head for TimesFM2.5 since task horizon is <= 128 for better performance."
-        )
-        model_kwargs["use_longer_projection_head"] = False
 
     # load all series for a single predict call
     task_series, task_past_covariates, task_future_covariates = [], [], []
@@ -113,16 +101,33 @@ def predict_with_model(
         "future_covariates": task_future_covariates if task_future_covariates[0] is not None else None,
     }
 
-    # determine the maximum input length to use
-    input_chunk_length = min([max_input_chunk_length, max(len(series) for series in task_series)])
+    # determine model parameters
+    # enable variable input chunk length to use maximum available history of target series
+    max_input_chunk_length = min([max_input_chunk_length, max(len(series) for series in task_series)])
+    input_chunk_length = (1, max_input_chunk_length)
+    output_chunk_length = task.horizon
+    batch_size = (max_batch_size // series_kwargs["series"][0].n_components) or 1
 
-    # setup model with variable input chunk length to use maximum available history of target series
-    model = model_cls(
-        input_chunk_length=(1, input_chunk_length),
-        **model_kwargs,
-    )
+    model_kwargs: dict[str, Any] = dict()
+    if default_model_kwargs is not None:
+        model_kwargs.update(default_model_kwargs)
+    model_kwargs.update({
+        "input_chunk_length": input_chunk_length,
+        "output_chunk_length": output_chunk_length,
+        "likelihood": QuantileRegression(task.quantile_levels),
+        "batch_size": batch_size,
+    })
+
+    if model_name == "TimesFM2p5Model" and task.horizon <= 128:
+        logger.info(
+            "Using default, shorter projection head for TimesFM2.5 since task horizon is <= 128 for better performance."
+        )
+        model_kwargs["use_longer_projection_head"] = False
+
+    # setup model
+    model = model_cls(**model_kwargs)
     logger.info(
-        f"Fitting model for window with input chunk length (1, {input_chunk_length}) and "
+        f"Fitting model for window with input chunk length {input_chunk_length} and "
         f"output chunk length {output_chunk_length}"
     )
 
@@ -170,6 +175,7 @@ def predict_with_model(
     extra_info = {
         "model_config": {
             "model_name": model_name,
+            "input_chunk_length": input_chunk_length,
             "batch_size": batch_size,
             "default_model_kwargs": default_model_kwargs,
         }
@@ -180,7 +186,7 @@ def predict_with_model(
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="Evaluate Darts models on fev-bench")
     parser.add_argument(
-        "--model", default="PatchTSTFMModel", help="Name of the model class to evaluate"
+        "--model", default="Chronos2Model", help="Name of the model class to evaluate"
     )
     parser.add_argument(
         "--num-tasks",
@@ -210,11 +216,11 @@ if __name__ == "__main__":
         model_configs = yaml.safe_load(f)["models"]
     model_config = model_configs.get(args.model, {})
 
-    for task in benchmark.tasks[-2:-1]:
+    for task in benchmark.tasks[: args.num_tasks]:
         predictions, inference_time, extra_info = predict_with_model(
             task,
             model_name=args.model,
-            batch_size=model_config.get("batch_size", 64),
+            max_batch_size=model_config.get("max_batch_size", 64),
             max_input_chunk_length=model_config.get("max_input_chunk_length", 32),
             max_output_chunk_length=model_config.get("max_output_chunk_length", 32),
             default_model_kwargs=model_config.get("model_kwargs", {}),
@@ -235,4 +241,4 @@ if __name__ == "__main__":
         # (Eager) Show and save the results
         summary_df = pd.DataFrame(summaries)
         print(summary_df)
-        summary_df.to_csv(f"eval_results/{args.model}_v3.csv", index=False)
+        summary_df.to_csv(f"eval_results/{args.model}.csv", index=False)

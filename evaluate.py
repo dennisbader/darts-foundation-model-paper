@@ -44,7 +44,8 @@ def extract_and_stack_raw(
         A 2D NumPy array of shape (num_samples, horizon) containing the extracted predictions.
     """
     return np.stack([
-        pred[f"{target}_q{quantile:.3f}"].univariate_values(copy=False) for pred in predictions
+        pred[f"{target}_q{quantile:.3f}"].univariate_values(copy=False)
+        for pred in predictions
     ])
 
 
@@ -91,19 +92,30 @@ def predict_with_model(
             as_univariate=False,
         )
         task_series.extend(series)
-        task_past_covariates.extend(past_covariates if past_covariates is not None else [None] * len(series))
-        task_future_covariates.extend(future_covariates if future_covariates is not None else [None] * len(series))
+        task_past_covariates.extend(
+            past_covariates if past_covariates is not None else [None] * len(series)
+        )
+        task_future_covariates.extend(
+            future_covariates if future_covariates is not None else [None] * len(series)
+        )
         cum_lengths.append(cum_lengths[-1] + len(series))
 
     series_kwargs = {
         "series": task_series,
-        "past_covariates": task_past_covariates if task_past_covariates[0] is not None else None,
-        "future_covariates": task_future_covariates if task_future_covariates[0] is not None else None,
+        "past_covariates": task_past_covariates
+        if task_past_covariates[0] is not None
+        else None,
+        "future_covariates": task_future_covariates
+        if task_future_covariates[0] is not None
+        else None,
     }
 
     # determine model parameters
     # enable variable input chunk length to use maximum available history of target series
-    max_input_chunk_length = min([max_input_chunk_length, max(len(series) for series in task_series)])
+    max_input_chunk_length = min([
+        max_input_chunk_length,
+        max(len(series) for series in task_series),
+    ])
     input_chunk_length = (1, max_input_chunk_length)
     output_chunk_length = task.horizon
     batch_size = (max_batch_size // series_kwargs["series"][0].n_components) or 1
